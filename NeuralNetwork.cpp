@@ -1,6 +1,7 @@
 // includes
 #include "NeuralNetwork.hpp"
 #include "Trace.hpp"
+#include <unordered_set>
 using namespace std;
 
 
@@ -9,37 +10,37 @@ using namespace std;
 
 // STUDENT TODO: IMPLEMENT
 void NeuralNetwork::eval() {
-    //stub
+    evaluating = true;
 }
 
 // STUDENT TODO: IMPLEMENT
 void NeuralNetwork::train() {
-    //stub
+    evaluating = false;
 }
 
 // STUDENT TODO: IMPLEMENT
 void NeuralNetwork::setLearningRate(double lr) {
-    //stub
+    learningRate = lr;
 }
 
 // STUDENT TODO: IMPLEMENT
 void NeuralNetwork::setInputNodeIds(std::vector<int> inputNodeIds) {
-    //stub
+    this->inputNodeIds = inputNodeIds;
 }
 
 // STUDENT TODO: IMPLEMENT
 void NeuralNetwork::setOutputNodeIds(std::vector<int> outputNodeIds) {
-    //stub
+    this->outputNodeIds = outputNodeIds;
 }
 
 // STUDENT TODO: IMPLEMENT
 vector<int> NeuralNetwork::getInputNodeIds() const {
-    return vector<int>(); //stub
+    return inputNodeIds;
 }
 
 // STUDENT TODO: IMPLEMENT
 vector<int> NeuralNetwork::getOutputNodeIds() const {
-    return vector<int>(); //stub
+    return outputNodeIds;
 }
 
 // STUDENT TODO: IMPLEMENT
@@ -61,6 +62,41 @@ vector<double> NeuralNetwork::predict(DataInstance instance) {
     // their value is passed forward directly.
     // Use visitPredictNode and visitPredictNeighbor to handle the neural network math
     // at each step of your traversal.
+    for(size_t i = 0; i < inputNodeIds. size(); i++){
+    	int id = inputNodeIds.at(i);
+	NodeInfo* n = nodes.at(id);
+	n->postActivationValue = input.at(i);
+	n->preActivationValue = input.at(i);
+    }
+    vector<int> remaining(nodes.size(), 0);
+    for(size_t v = 0; v < adjacencyList.size(); v++){
+    	for(auto& kv : adjacencyList.at(v)){
+		remaining.at(kv.first)++;
+	}
+    }
+
+    unordered_set<int> inputSet(inputNodeIds.begin(), inputNodeIds.end());
+    queue<int> q;
+    for(int id : inputNodeIds){
+    	q.push(id);
+    }
+
+    while(!q.empty()){
+    	int vId = q.front();
+	q.pop();
+	if(inputSet.find(vId) == inputSet.end()){
+		visitPredictNode(vId);
+	}
+	for(auto& kv : adjacencyList.at(vId)){
+		Connection c = kv.second;
+		visitPredictNeighbor(c);
+		int dest = c.dest;
+		remaining.at(dest)--;
+		if(remaining.at(dest) == 0){
+			q.push(dest);
+		}
+	}
+    }
 
     vector<double> output;
     for (int i = 0; i < outputNodeIds.size(); i++) {
@@ -89,7 +125,10 @@ bool NeuralNetwork::contribute(double y, double p) {
     // should not be called on them.
     // The contributions map acts as your "visited" set and also stores each node's
     // computed contribution so it is not recomputed if reached by multiple paths.
-
+    contributions.clear();
+    for(int id : inputNodeIds){
+    	contribute(id, y, p);
+    }
 
     flush();
 
@@ -106,16 +145,37 @@ double NeuralNetwork::contribute(int nodeId, const double& y, const double& p) {
     NodeInfo* currNode = nodes.at(nodeId);
 
     // If this node is already in the contributions map, return its stored value immediately.
+    auto it = contributions.find(nodeId);
+    if(it != contributions.end()){
+    	return it->second;
+    }
+    bool isInput = false;
+    for(int id : inputNodeIds){
+    	if(id == nodeId){
+		isInput = true;
+		break;
+	}
+    }
 
     if (adjacencyList.at(nodeId).empty()) {
         // Base case: output node (no outgoing connections).
         // Seeds the backward pass with the initial error signal.
         // You do not need to understand this derivation.
         outgoingContribution = -1 * ((y - p) / (p * (1 - p)));
+    	visitContributeNode(nodeId, outgoingContribution);
+    } else{
+    	for(auto& kv : adjacencyList.at(nodeId)){
+		Connection& c = kv.second;
+		incomingContribution = contribute(c.dest, y, p);
+		visitContributeNeighbor(c, incomingContribution, outgoingContribution);
+	}
+	if(!isInput){
+		visitContributeNode(nodeId, outgoingContribution);
+	}
     }
 
     // Before returning, store outgoingContribution in the contributions map.
-
+    contributions[nodeId] = outgoingContribution;
     return outgoingContribution;
 }
 // STUDENT TODO: IMPLEMENT
@@ -131,6 +191,22 @@ bool NeuralNetwork::update() {
     // weight update: weight = weight - (learningRate * delta)
     // reset the delta term for each node and connection to zero.
     
+    for(size_t i = 0; i < nodes.size(); i++){
+    	NodeInfo* n = nodes.at(i);
+	if(!n) continue;
+
+	//bias update
+	n->bias -= learningRate * n->delta;
+	n->delta = 0;
+	for(auto& kv : adjacencyList.at(i)){
+		Connection& c = kv.second;
+		
+		//weight update
+		c.weight -= learningRate * c.delta;
+		c.delta = 0;
+	}
+    }
+
     flush();
     return true;
     

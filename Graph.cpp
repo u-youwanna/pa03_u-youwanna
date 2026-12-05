@@ -91,36 +91,52 @@ std::ostream& operator<<(std::ostream& out, const Connection& c) {
 
 // STUDENT TODO: IMPLEMENT
 void Graph::updateNode(int id, NodeInfo n) {
-    if (/* id is out of bounds — check if id is a valid index into nodes */ true) {
+    if (id < 0 || id >= static_cast<int>(nodes.size())) {
         cout << "Attempting to update node with id: " << id << " but node does not exist" << endl;
         return;
     }
 
-    return; //stub
+    delete nodes.at(id);
+    nodes.at(id) = new NodeInfo(n);
 }
 
 // STUDENT TODO: IMPLEMENT
 NodeInfo* Graph::getNode(int id) const {
-    return nullptr; //stub
+    if(id < 0 || id >= static_cast<int>(nodes.size())){
+    	return nullptr;
+    }
+    return nodes.at(id);
 }
 
 // STUDENT TODO: IMPLEMENT
 void Graph::updateConnection(int v, int u, double w) {
-    if (/* v is out of bounds — check if v is a valid index into nodes */ true) {
+    if (v < 0 || v >= static_cast<int>(nodes.size())) {
         cerr << "Attempting to update connection between " << v << " and " << u << " with weight " << w << " but " << v << " does not exist" << endl;
         exit(1);
     }
-    if (/* u is out of bounds — check if u is a valid index into nodes */ true) {
+    if (u < 0 || u >= static_cast<int>(nodes.size())) {
         cerr << "Attempting to update connection between " << v << " and " << u << " with weight " << w << " but " << u << " does not exist" << endl;
         exit(1);
     }
 
-    return; //stub
+    auto& adjMap = adjacencyList.at(v);
+    auto it = adjMap.find(u);
+    if(it != adjMap.end()){
+    	it->second.weight = w;
+    } else{
+    	adjMap.emplace(u, Connection(v, u, w));
+    }
 }
 
 // STUDENT TODO: IMPLEMENT
 void Graph::clear() {
-    return; //stub
+    for(size_t i = 0; i<nodes.size(); i++){
+    	delete nodes.at(i);
+	nodes.at(i) = nullptr;
+    }
+    nodes.clear();
+    adjacencyList.clear();
+    size = 0;
 }
 
 
